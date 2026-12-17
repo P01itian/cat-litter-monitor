@@ -1,0 +1,5 @@
+opencv-python>=4.8
+numpy>=1.26
+onnxruntime-directml>=1.17; sys_platform == "win32"
+onnxruntime>=1.17; sys_platform != "win32"
+requests>=2.31

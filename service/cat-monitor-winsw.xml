@@ -1,0 +1,26 @@
+<!-- WinSW service template.
+     1. Download WinSW-x64.exe from https://github.com/winsw/winsw/releases
+     2. Rename it to cat-monitor-service.exe and put it next to this XML
+        (same folder, XML named cat-monitor-service.xml), OR adjust paths below.
+     3. Replace C:\CatMonitor\cat-monitor-windows with the real install folder.
+     4. Admin PowerShell: .\cat-monitor-service.exe install ; .\cat-monitor-service.exe start
+-->
+<service>
+  <id>cat-monitor</id>
+  <name>Cat Litter Monitor</name>
+  <description>Detects cat litter-box visits via go2rtc and pushes events to Muse.</description>
+  <executable>C:\CatMonitor\cat-monitor-windows\venv\Scripts\python.exe</executable>
+  <arguments>detector.py --config config.json</arguments>
+  <workingdirectory>C:\CatMonitor\cat-monitor-windows</workingdirectory>
+  <log mode="roll-by-size">
+    <sizeThreshold>5120</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <stoptimeout>15 sec</stoptimeout>
+</service>

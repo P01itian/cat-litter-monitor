@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+venv/
+data/
+data_water/
+data_food/
+models/
+tools/
+config.json
+config_water.json
+config_food.json
+config_living.json
+*.log
+*.mp4
+*.jpg

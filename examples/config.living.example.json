@@ -1,0 +1,106 @@
+{
+  "streams": {
+    "sd_rtsp": "rtsp://127.0.0.1:8554/dadu_water_sd",
+    "hd_rtsp": "rtsp://127.0.0.1:8554/dadu_water_hd",
+    "sd_width": 848,
+    "sd_height": 480,
+    "sd_fps": 3
+  },
+  "model": {
+    "path": "models/yolo11n.onnx",
+    "input_size": 416,
+    "confidence": 0.2,
+    "providers": [
+      "DmlExecutionProvider",
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  },
+  "detection": {
+    "inference_fps": 2.0,
+    "idle_inference_interval_sec": 5.0,
+    "still_inference_interval_sec": 1.0,
+    "motion_ratio_threshold": 0.004,
+    "entry_confirm_sec": 10,
+    "exit_confirm_sec": 5,
+    "merge_gap_sec": 20,
+    "long_stay_sec": 3600,
+    "max_visit_sec": 600,
+    "defecation_min_duration_sec": 99999,
+    "defecation_digging_score": 2.0,
+    "frame_timeout_sec": 30,
+    "crop_inference": true
+  },
+  "recording": {
+    "enabled": false,
+    "ffmpeg_path": "tools/ffmpeg/bin/ffmpeg.exe"
+  },
+  "storage": {
+    "data_dir": "data_water",
+    "screenshot_retention_days": 30,
+    "video_retention_days": 30
+  },
+  "stats_web": {
+    "enabled": false
+  },
+  "zones": [
+    {
+      "name": "water",
+      "event_kind": "drink",
+      "roi_polygon": [
+        [
+          0.45,
+          0.15
+        ],
+        [
+          0.59,
+          0.15
+        ],
+        [
+          0.59,
+          0.34
+        ],
+        [
+          0.45,
+          0.34
+        ]
+      ],
+      "storage": {
+        "data_dir": "data_water"
+      },
+      "stats_web": {
+        "enabled": true,
+        "port": 8767
+      }
+    },
+    {
+      "name": "food",
+      "event_kind": "eat",
+      "roi_polygon": [
+        [
+          0.78,
+          0.12
+        ],
+        [
+          0.94,
+          0.12
+        ],
+        [
+          0.94,
+          0.34
+        ],
+        [
+          0.78,
+          0.34
+        ]
+      ],
+      "storage": {
+        "data_dir": "data_food"
+      },
+      "stats_web": {
+        "enabled": true,
+        "port": 8768
+      }
+    }
+  ]
+}

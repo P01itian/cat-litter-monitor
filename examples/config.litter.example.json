@@ -1,0 +1,68 @@
+{
+  "detection": {
+    "defecation_digging_score": 0.55,
+    "defecation_min_duration_sec": 90,
+    "entry_confirm_sec": 12,
+    "exit_confirm_sec": 10,
+    "frame_timeout_sec": 30,
+    "idle_inference_interval_sec": 2.0,
+    "inference_fps": 2.0,
+    "long_stay_sec": 480,
+    "merge_gap_sec": 45,
+    "motion_ratio_threshold": 0.004
+  },
+  "model": {
+    "confidence": 0.35,
+    "input_size": 640,
+    "path": "models/yolo11n.onnx",
+    "providers": [
+      "DmlExecutionProvider",
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ]
+  },
+  "push": {
+    "retry_base_sec": 15,
+    "retry_max_sec": 900,
+    "timeout_sec": 30,
+    "token": "",
+    "url": "",
+    "verify": false
+  },
+  "recording": {
+    "enabled": true,
+    "ffmpeg_path": "tools/ffmpeg/bin/ffmpeg.exe"
+  },
+  "roi_polygon": [
+    [
+      0.4,
+      0.3
+    ],
+    [
+      0.88,
+      0.3
+    ],
+    [
+      0.88,
+      0.92
+    ],
+    [
+      0.4,
+      0.92
+    ]
+  ],
+  "stats_web": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8766
+  },
+  "storage": {
+    "data_dir": "data",
+    "screenshot_retention_days": 30,
+    "video_retention_days": 30
+  },
+  "streams": {
+    "hd_rtsp": "rtsp://127.0.0.1:8554/dadu_litter_hd",
+    "sd_rtsp": "rtsp://127.0.0.1:8554/dadu_litter_sd"
+  }
+}
