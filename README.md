@@ -1,62 +1,82 @@
-# Cat Litter Monitor
+# Cat Litter Monitor — 米家摄像头猫厕所检测器
 
-Local cat litter-box, drinking and eating monitor for Windows, built around
-[go2rtc](https://github.com/AlexxIT/go2rtc) RTSP streams and YOLO11n ONNX
-cat detection. Events stay local by default; an optional webhook can forward
-them to your own server.
+基于**小米米家摄像头**的猫咪上厕所 / 喝水 / 吃饭检测器，设计运行在**家里 NAS（或一台常开电脑）**上，并与 **Muse** 结合：识别事件自动进入 Muse 的「哒嘟记录」空间，在手机上随时查看次数、停留时长、截图和疑似拉屎视频。
 
-## Features
+> 一句话原理：米家摄像头本身不开放 RTSP，所以先用 go2rtc 把米家流转成标准 RTSP，再用 YOLO 识别猫是否在猫砂盆区域停留，最后把事件推送给 Muse 归档展示。
 
-- Motion-gated YOLO cat detection (DirectML / CUDA / CPU)
-- Litter-box visits: entry/exit screenshots, duration, digging score
-- Suspected-defecation HD video clips (duration + digging heuristics)
-- Drinking / eating zones from a second camera, merged into one process
-- Local stats web pages with live annotated frame and snapshot button
-- SQLite storage, offline event queue with retry, 15-minute visit cap
-- Optional always-on-top desktop widget showing both cameras
-
-## How it works
+## 整体架构
 
 ```text
-Xiaomi camera -> go2rtc (RTSP) -> detector.py
-                                   |- motion gate (cheap)
-                                   |- YOLO11n cat detection
-                                   |- visit state machine
-                                   |- screenshots / HD clips / SQLite
-                                   `- optional webhook push
+┌──────────────┐   局域网    ┌─────────────────────────────────┐
+│ 米家摄像头 x2 │ ──────────> │ NAS / 常开电脑                    │
+│ 猫砂盆 + 客厅 │             │  go2rtc：米家流 -> RTSP 双流       │
+└──────────────┘             │  detector.py：运动门控 + YOLO 认猫 │
+                             │  状态机：进盆/出盆/疑似拉屎判断    │
+                             │  本地统计页 + SQLite + 事件队列     │
+                             └──────────────┬──────────────────┘
+                                            │ Webhook 事件（截图/视频）
+                                            v
+                             ┌─────────────────────────────────┐
+                             │ Muse「哒嘟记录」空间              │
+                             │ 猫砂盆 / 喝水 / 吃饭三板块         │
+                             │ 次数、时长、双截图、视频、误判标记  │
+                             └─────────────────────────────────┘
 ```
 
-Detection is dwell-based: a cat staying inside a configured ROI for a few
-seconds counts as a visit. It does not truly see drinking or defecation, so
-tune the ROI tightly around the bowl/box and expect some false positives.
+## 硬件
 
-## Quick start (Windows)
+| 设备 | 说明 |
+|---|---|
+| 米家摄像头（猫砂盆） | 小米智能摄像机 3 云台版（chuangmi.camera.069a01）实测可用，建议抬高 1.5–2 米斜俯拍猫砂盆 |
+| 米家摄像头（客厅） | 小米智能摄像机 2 云台版（chuangmi.camera.039a01）实测可用，高处俯拍水碗饭碗 |
+| NAS / 常开电脑 | 飞牛 NAS、Windows 电脑均可；2 核低功耗 CPU（如奔腾 G5400）跑省电版识别够用，以实测为准 |
+| 路由器 | 摄像头与 NAS 同一局域网，建议给摄像头做 DHCP 地址保留 |
 
-1. Install go2rtc and expose your camera as RTSP streams, e.g.
-   `dadu_litter_sd` (subtype=1) and `dadu_litter_hd` (subtype=0).
-2. Run `install.ps1` (installs Python deps, YOLO11n model and ffmpeg).
-3. Copy `examples/config.litter.example.json` to `config.json` and adjust
-   stream names and `roi_polygon` for your camera angle.
-4. Run `run.bat`, then open http://127.0.0.1:8766/ to calibrate the ROI.
+摄像头角度一旦校准就不要再转云台，关闭自动追踪/巡航，否则识别区域（ROI）会失效。
 
-For drinking/eating zones, see `examples/config.living.example.json`
-(one process, two zones). The desktop widget lives in `widget/`.
+## 软件组成
 
-## Configuration
+- **go2rtc**：把米家摄像头流转成 RTSP。每台摄像头开双流：
+  - 低清流（subtype=1，如 848×480）：识别和截图，省算力
+  - 高清流（subtype=0，如 2960×1666）：疑似拉屎时录视频，带声音
+- **detector.py**：核心识别程序
+  - 运动门控：没动静时低频检查，有动静才跑 YOLO，省电版空闲 5 秒识别一次
+  - YOLO11n ONNX 认猫，支持 DirectML / CUDA / CPU
+  - ROI 停留判断：猫在框内停留够秒数才确认进盆，离开够秒数确认出盆，短暂返回合并为同一次
+  - 疑似拉屎：停留 ≥ 90 秒或刨砂动作分数 ≥ 0.55 时保留高清视频（带音频），否则只留截图
+  - 单次最长 15 分钟强制结束，防止识别卡住录出超大文件
+  - 喝水/吃饭：同一客厅摄像头两个区域合并一个进程识别，本质是停留判断，不是低头识别，框要收紧贴碗
+- **stats.py**：本地统计网页（猫砂盆 8766 / 喝水 8767 / 吃饭 8768），可看标注画面、截取当前帧、校准 ROI
+- **widget/**：桌面置顶小插件，双摄像头画面悬浮显示，可折叠、缩放、隐藏按钮栏
+- **Muse 结合**：事件经 Webhook 发出（见 `EVENT_API.md`），由 Muse 侧接收、转码并导入「哒嘟记录」空间；空间里一次访问一张合并卡，开始/离开双截图并排，误判可一键标记且不计入统计
 
-Key fields in `config.json`:
+## 在 NAS 上运行
 
-- `streams.sd_rtsp` / `streams.hd_rtsp`: go2rtc RTSP URLs
-- `roi_polygon`: normalized [x, y] points around the litter box
-- `detection.entry_confirm_sec`: dwell time before a visit is confirmed
-- `push.url` / `push.token`: optional webhook (see `EVENT_API.md`)
+目标形态是全部跑在 NAS 上，电脑不用常开：
 
-Never commit your real `config.json` — it may contain a push token.
-It is already covered by `.gitignore`.
+1. NAS 上装 go2rtc（Docker 或二进制），配置米家摄像头双流。注意 go2rtc 配置文件含小米登录令牌，不要外发、不要提交到 git
+2. NAS 上跑 detector.py（Python 3.12 + onnxruntime），低清流识别、高清流录像
+3. 事件 Webhook 指向 Muse 侧接收端，记录自动进空间；也可以只用本地统计页，不接 Muse
+4. 滚动录像（可选）：低清流 24 小时分段录制、保留 7 天，估算约 5–11 GB/天；高清只留疑似拉屎片段
 
-## Tests
+Windows 电脑上先行验证的安装方式：运行 `install.ps1` 装依赖、模型和 ffmpeg，复制 `examples/config.litter.example.json` 为 `config.json` 改流名和 ROI，再运行 `run.bat`，打开 http://127.0.0.1:8766/ 校准识别框。`start-all.bat` 可一键启动 go2rtc + 全部识别进程。
 
-```powershell
+## 配置要点
+
+- `streams.sd_rtsp` / `streams.hd_rtsp`：go2rtc 的 RTSP 地址
+- `roi_polygon`：归一化坐标的识别区域，只框猫砂盆/水碗本身，框太宽会把路过误判成喝水
+- `detection.entry_confirm_sec`：停留确认秒数，猫砂盆 12 秒、喝水吃饭 10 秒
+- `push.url` / `push.token`：Muse 接收端地址和令牌，真实配置不要提交（已在 `.gitignore` 中）
+
+## 已知局限
+
+- 停留判断分不清真喝水和在碗边发呆，喝水误判率较高，靠收紧 ROI 和空间里手动标误判修正
+- 遮挡严重时（只露头尾）会漏检，摄像头俯拍角度越好识别越稳
+- 疑似拉屎是时长+刨砂的推断，不是确诊；猫频繁进盆拉不出、尿不出要及时看兽医
+
+## 测试
+
+```bash
 python test_state_machine.py
 ```
 
